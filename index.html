@@ -847,12 +847,14 @@ function verResultado(id){const r=D.propuestas.find(x=>x.id===id).resultado;if(!
 function rChat(){
   const pend=pendientes();const asent=D.propuestas.filter(p=>p.estado==='asentado').sort((a,b)=>b.mod-a.mod).slice(0,15);
   const ul=D.chat.ultimaLectura;const instalada=matchMedia('(display-mode: standalone)').matches;
+  const esIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   return `<h2>WhatsApp 💬</h2>
   ${_leyendo?`<div class="card" style="background:var(--tinta);color:#fff"><span class="cargando"></span> ${h(_estadoLectura||'Leyendo el chat…')}</div>`:''}
   <div class="card">
     <h3>Pasarle el chat a la app</h3>
-    <div class="paso"><b>1</b><div>En el grupo del emprendimiento tocá <b>⋮ → Más → Exportar chat → Sin archivos</b>.</div></div>
-    <div class="paso"><b>2</b><div>${instalada?`Elegí <b>${h(D.negocio.nombre)}</b> en la lista para compartir.`:'Guardalo y elegilo acá abajo (o instalá la app para que aparezca directo al compartir).'}</div></div>
+    ${esIOS?`<div class="paso"><b>1</b><div>En WhatsApp abrí el grupo y tocá <b>su nombre arriba → Exportar chat → Sin archivos → Guardar en Archivos → Guardar</b>.</div></div>
+    <div class="paso"><b>2</b><div>Volvé acá, tocá <b>📂 Elegir el chat exportado</b> y elegí el archivo <b>«WhatsApp Chat…»</b> (el más nuevo).</div></div>`:`<div class="paso"><b>1</b><div>En el grupo del emprendimiento tocá <b>⋮ → Más → Exportar chat → Sin archivos</b>.</div></div>
+    <div class="paso"><b>2</b><div>${instalada?`Elegí <b>${h(D.negocio.nombre)}</b> en la lista para compartir.`:'Guardalo y elegilo acá abajo (o instalá la app para que aparezca directo al compartir).'}</div></div>`}
     <div class="paso"><b>3</b><div>La app lee <b>solo los mensajes nuevos</b> y asienta lo que encuentra, con quién lo dijo y cuándo.</div></div>
     <div class="fila" style="margin-top:10px"><button class="btn prim esp" onclick="$('#archivoChat').click()">📂 Elegir el chat exportado</button></div>
     <details style="margin-top:12px"><summary>O pegar mensajes copiados</summary>
