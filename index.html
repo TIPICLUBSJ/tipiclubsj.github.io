@@ -171,6 +171,7 @@ const ESTADOS={consulta:'Consulta',reservado:'Reservado',confirmado:'Confirmado'
 const MOTIVOS=['Pijamada','Cumpleaños','Juntada de amigas','Despedida','Otro'];
 const EXPERIENCIAS=['Pijamada tradicional','Spa','Play Night','Otra'];
 const MEDIOS=['Efectivo','Transferencia','Mercado Pago','Otro'];
+const CUENTAS_INI=['Efectivo (caja)','Mercado Pago','Cuenta bancaria'];
 const CAT_ING=['Alquiler','Extra (desayuno, deco)','Aporte de socia','Otros ingresos'];
 const CAT_EGR=['Tipis y estructura','Colchones y ropa de cama','Decoración y luces','Desayuno y comida','Traslado y flete','Lavandería','Publicidad','Retiro de socia','Otros gastos'];
 const CAPITAL=['Aporte de socia','Retiro de socia'];
@@ -201,16 +202,36 @@ function parseMonto(v){
   const n=parseFloat(s);return isNaN(n)?0:Math.round(n*mult);
 }
 
-function nuevoD(){return{v:1,negocio:{nombre:'Tipi Club',socias:['Socia 1','Socia 2'],mod:0},alquileres:[],movimientos:[],notas:[],propuestas:[],chat:{mensajes:[]},alias:{},borrados:{}}}
-function cargar(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v)return Object.assign(nuevoD(),d)}catch(e){}return nuevoD()}
+function nuevoD(){return{v:1,negocio:{nombre:'Tipi Club',socias:['Socia 1','Socia 2'],cuentas:CUENTAS_INI.slice(),mod:0},alquileres:[],movimientos:[],notas:[],propuestas:[],chat:{mensajes:[]},alias:{},aliasF:{},borrados:{}}}
+const SIN_F=['id','mod','_f','cobros'];
+function migrar(d){
+  if(!d.negocio.cuentas)d.negocio.cuentas=CUENTAS_INI.slice();
+  d.aliasF=d.aliasF||{};d.borrados=d.borrados||{};d.alias=d.alias||{};
+  const fijar=o=>{if(o&&!o._f){o._f={};Object.keys(o).forEach(k=>{if(!SIN_F.includes(k))o._f[k]=o.mod||0})}};
+  fijar(d.negocio);
+  ['alquileres','movimientos','notas','propuestas'].forEach(c=>(d[c]=d[c]||[]).forEach(x=>{fijar(x);(x.cobros||[]).forEach(fijar)}));
+  return d;
+}
+function cargar(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v)return migrar(Object.assign(nuevoD(),d))}catch(e){}return nuevoD()}
 let D=cargar();
 let UI=Object.assign({tab:'inicio',mes:ymDe(hoy()),cajaMes:ymDe(hoy()),cajaTodo:false,notaFiltro:'todas',chatDesde:'',verMensajes:false},JSON.parse(localStorage.getItem(UIKEY)||'{}'));
-let L=Object.assign({claudeKey:'',driveUrl:'',driveClave:'',autoAsentar:true,ultimaSync:0},JSON.parse(localStorage.getItem(LKEY)||'{}'));
+let L=Object.assign({claudeKey:'',driveUrl:'',driveClave:'',autoAsentar:true,ultimaSync:0,rev:'',pend:false,errorSync:''},JSON.parse(localStorage.getItem(LKEY)||'{}'));
 const guardarUI=()=>localStorage.setItem(UIKEY,JSON.stringify(UI));
 const guardarL=()=>localStorage.setItem(LKEY,JSON.stringify(L));
-function guardar(){localStorage.setItem(KEY,JSON.stringify(D));programarSync()}
-function tocar(o){o.mod=Date.now();return o}
+function guardar(){localStorage.setItem(KEY,JSON.stringify(D));_cambios++;if(L.driveUrl&&!L.pend){L.pend=true;guardarL()}programarSync()}
+// marca cuándo cambió cada campo: así dos teléfonos que tocan cosas distintas del mismo dato no se pisan
+function tocar(o,campos){const t=Date.now();o.mod=t;o._f=o._f||{};(campos||Object.keys(o)).forEach(k=>{if(!SIN_F.includes(k))o._f[k]=t});return o}
+function cambiar(o,v){const c=[];Object.keys(v).forEach(k=>{if(JSON.stringify(o[k])!==JSON.stringify(v[k])){o[k]=v[k];c.push(k)}});tocar(o,c);return c}
 function borrarDe(col,id){D[col]=D[col].filter(x=>x.id!==id);D.borrados[id]=Date.now()}
+function cuentas(){return (D.negocio.cuentas||CUENTAS_INI).filter(Boolean)}
+function opCuenta(){return [['','— Sin indicar —']].concat(cuentas())}
+function cuentaDe(t){const s=String(t||'').toLowerCase();const cs=cuentas();
+  const exacta=cs.find(c=>s.includes(c.toLowerCase()));if(exacta)return exacta;
+  const busca=rx=>cs.find(c=>rx.test(c))||'';
+  if(/efectivo|en mano|cash/.test(s))return busca(/efectivo|caja/i);
+  if(/mercado ?pago|\bmp\b/.test(s))return busca(/mercado/i);
+  if(/banco|\bcbu\b|cuenta bancaria/.test(s))return busca(/banc|cuenta/i);
+  return ''}
 
 function aviso(t){const a=$('#aviso');a.textContent=t;a.classList.add('ver');clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.classList.remove('ver'),2600)}
 function socias(){return D.negocio.socias.filter(Boolean)}
@@ -221,7 +242,7 @@ function cobrado(a){return (a.cobros||[]).reduce((s,c)=>s+(c.monto||0),0)}
 function estadoPago(a){const c=cobrado(a);if(!a.total)return c?['Cobrado '+m$(c),'ok']:['Sin precio','pend'];if(c>=a.total)return['Pagado','ok'];if(c>0)return['Seña '+m$(c),'pend'];return['Sin cobrar','mal']}
 function todosMovs(){
   const r=D.movimientos.map(m=>Object.assign({origen:'mov'},m));
-  D.alquileres.forEach(a=>(a.cobros||[]).forEach(c=>r.push({origen:'cobro',id:c.id,alqId:a.id,tipo:'ingreso',fecha:c.fecha,monto:c.monto,concepto:'Alquiler · '+(a.cliente||'sin nombre'),categoria:'Alquiler',quien:c.quien,medio:c.medio,fuente:c.fuente})));
+  D.alquileres.forEach(a=>(a.cobros||[]).forEach(c=>r.push({origen:'cobro',id:c.id,alqId:a.id,tipo:'ingreso',fecha:c.fecha,monto:c.monto,concepto:'Alquiler · '+(a.cliente||'sin nombre')+(c.nota?' · '+c.nota:''),categoria:'Alquiler',quien:c.quien,medio:c.medio,cuenta:c.cuenta,fuente:c.fuente})));
   return r.sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
 }
 function resumen(movs){
@@ -234,6 +255,7 @@ function enMano(){
   todosMovs().forEach(m=>{const q=m.quien||'Sin asignar';if(!(q in r))r[q]=0;r[q]+=m.tipo==='ingreso'?m.monto:-m.monto});
   return r;
 }
+function porCuenta(){const r={};cuentas().forEach(c=>r[c]=0);todosMovs().forEach(m=>{const k=m.cuenta||'Sin indicar';if(!(k in r))r[k]=0;r[k]+=m.tipo==='ingreso'?m.monto:-m.monto});return r}
 function alquileresOrden(){return D.alquileres.slice().sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')||(a.hora||'').localeCompare(b.hora||''))}
 function proximos(){const h0=hoy();return alquileresOrden().filter(a=>a.fecha>=h0&&a.estado!=='cancelado')}
 function porCobrar(){return D.alquileres.filter(a=>a.estado!=='cancelado'&&a.total>0).reduce((s,a)=>s+Math.max(0,a.total-cobrado(a)),0)}
@@ -282,7 +304,7 @@ function filaMov(m){
   return `<button class="item" onclick="${click}">
     <div class="ico" style="background:${ing?'var(--menta2)':'#f6e0d8'}">${ing?'⬆️':'⬇️'}</div>
     <div class="cuerpo"><div class="t1">${h(m.concepto||m.categoria)}</div>
-    <div class="t2">${fechaCorta(m.fecha)} · ${h(m.categoria||'')}${m.quien?' · '+h(m.quien):''}${m.fuente&&m.fuente.tipo!=='manual'?' · 💬':''}</div></div>
+    <div class="t2">${fechaCorta(m.fecha)} · ${h(m.categoria||'')}${m.quien?' · '+h(m.quien):''}${m.cuenta?' · '+h(m.cuenta):''}${m.fuente&&m.fuente.tipo!=='manual'?' · 💬':''}</div></div>
     <div class="der ${ing?'pos':'neg'}">${ing?'+':'−'}${m$(m.monto)}</div></button>`;
 }
 function rInicio(){
@@ -315,6 +337,7 @@ function rInicio(){
   <div class="card"><h3>¿Quién tiene la plata?</h3>
     ${Object.entries(mano).map(([q,v])=>`<div class="fila" style="padding:6px 0"><b class="esp">${h(q)}</b><b class="${v>=0?'pos':'neg'}">${m$(v)}</b></div>`).join('')}
     <div class="sm">Lo que cobró cada una menos lo que pagó cada una.</div></div>
+  ${(()=>{const pc=Object.entries(porCuenta()).filter(([k,v])=>v||cuentas().includes(k));return pc.length?`<div class="card"><h3>¿Dónde está la plata?</h3>${pc.map(([k,v])=>`<div class="fila" style="margin-bottom:6px"><span class="esp" style="font-weight:700">${h(k)}</span><b class="${v<0?'neg':''}">${m$(v)}</b></div>`).join('')}<div class="sm">Lo que entró menos lo que salió de cada cuenta.</div></div>`:''})()}
   <div class="card"><div class="fila"><h3 class="esp">Últimas notas</h3><button class="btn chico" onclick="ir('bitacora')">Bitácora</button></div>
     <div class="lista">${notas.map(filaNota).join('')||'<div class="vacio">Acá van a aparecer las experiencias e ideas.</div>'}</div></div>`;
 }
@@ -369,8 +392,8 @@ function verAlquiler(id){
       ${a.tematica?`<dt>Temática</dt><dd>${h(a.tematica)}</dd>`:''}
       <dt>Desayuno</dt><dd>${a.desayuno?'Sí ☕':'No'}</dd>
       ${a.extras?`<dt>Extras</dt><dd>${h(a.extras)}</dd>`:''}
-      <dt>Precio</dt><dd>${m$(a.total)}</dd>
-      <dt>Cobrado</dt><dd class="pos">${m$(c)}</dd>
+      <dt>Precio total</dt><dd>${m$(a.total)}</dd>
+      <dt>Seña y pagos</dt><dd class="pos">${m$(c)}</dd>
       ${a.total>c?`<dt>Falta</dt><dd class="neg">${m$(a.total-c)}</dd>`:''}
     </dl>
     ${a.notas?`<div class="card" style="background:var(--sol2);box-shadow:none">${h(a.notas)}</div>`:''}
@@ -380,7 +403,7 @@ function verAlquiler(id){
     </div>
     <h3>Cobros</h3>
     <div class="lista" style="margin-bottom:10px">${(a.cobros||[]).map(co=>`<button class="item" onclick="formCobro('${a.id}','${co.id}')"><div class="ico" style="background:var(--menta2)">💵</div>
-      <div class="cuerpo"><div class="t1">${m$(co.monto)} · ${h(co.medio||'')}</div><div class="t2">${fechaCorta(co.fecha)} · recibió ${h(co.quien||'—')}</div>
+      <div class="cuerpo"><div class="t1">${m$(co.monto)}${co.nota?' · '+h(co.nota):''}</div><div class="t2">entró el ${fechaCorta(co.fecha)} · ${h(co.cuenta||co.medio||'sin cuenta')} · recibió ${h(co.quien||'—')}</div>
       ${co.fuente&&co.fuente.tipo!=='manual'?`<div style="margin-top:4px">${chipFuente(co.fuente)}</div>`:''}</div></button>`).join('')||'<div class="vacio">Todavía no se cobró nada.</div>'}</div>
     <button class="btn menta ancho" onclick="formCobro('${a.id}')">＋ Registrar cobro</button>
     ${bloqueFuente(a.fuente)}
@@ -403,14 +426,17 @@ function formAlquiler(id,fecha){
     {k:'retiro',l:'Retiro (si es otro día)',t:'date',medio:1},
     {k:'notas',l:'Notas',t:'area'}
   ];
-  if(!id)campos.splice(15,0,{sep:'Seña o primer cobro (opcional)'},{k:'_monto',l:'Monto cobrado',t:'monto',medio:1},{k:'_quien',l:'¿Quién lo recibió?',t:'select',op:opQuien(),medio:1},{k:'_medio',l:'Medio',t:'select',op:MEDIOS,medio:1});
-  abrirForm(id?'Editar alquiler':'Nuevo alquiler ⛺',campos,a,v=>{
+  const conSena=!id||!(a.cobros||[]).length;
+  if(conSena)campos.splice(campos.findIndex(c=>c.k==='notas'),0,{sep:'Seña (lo que dejaron al reservar o confirmar)'},{k:'_monto',l:'Monto de la seña',t:'monto',medio:1},{k:'_fecha',l:'¿Cuándo entró la plata?',t:'date',medio:1},
+    {k:'_quien',l:'¿Quién la recibió?',t:'select',op:opQuien(),medio:1},{k:'_medio',l:'¿Cómo pagaron?',t:'select',op:MEDIOS,medio:1},{k:'_cuenta',l:'¿A qué cuenta o dónde entró?',t:'select',op:opCuenta()});
+  abrirForm(id?'Editar alquiler':'Nuevo alquiler ⛺',campos,Object.assign({_fecha:hoy(),_medio:'Transferencia'},a),v=>{
     if(!v.fecha)return aviso('Falta la fecha');
-    if(id){Object.assign(a,v);tocar(a)}
+    const sena=conSena&&v._monto>0?tocar({id:uid(),fecha:v._fecha||hoy(),monto:v._monto,quien:v._quien,medio:v._medio,cuenta:v._cuenta,nota:'Seña',fuente:ahoraFuenteManual()}):null;
+    ['_monto','_fecha','_quien','_medio','_cuenta'].forEach(k=>delete v[k]);
+    if(id){cambiar(a,v);if(sena){a.cobros.push(sena);tocar(a,[])}}
     else{
       const n=tocar(Object.assign({id:uid(),cobros:[],fuente:ahoraFuenteManual()},v));
-      if(v._monto>0)n.cobros.push({id:uid(),fecha:hoy(),monto:v._monto,quien:v._quien,medio:v._medio,fuente:ahoraFuenteManual()});
-      ['_monto','_quien','_medio'].forEach(k=>delete n[k]);
+      if(sena)n.cobros.push(sena);
       D.alquileres.push(n);id=n.id;
     }
     guardar();render();verAlquiler(id);aviso('Alquiler guardado ✓');
@@ -419,15 +445,16 @@ function formAlquiler(id,fecha){
 function opQuien(){return socias().concat(['Las dos'])}
 function formCobro(alqId,cobroId){
   const a=D.alquileres.find(x=>x.id===alqId);
-  const c=cobroId?a.cobros.find(x=>x.id===cobroId):{fecha:hoy(),monto:Math.max(0,(a.total||0)-cobrado(a))||'',medio:'Transferencia'};
+  const c=cobroId?a.cobros.find(x=>x.id===cobroId):{fecha:hoy(),monto:Math.max(0,(a.total||0)-cobrado(a))||'',medio:'Transferencia',cuenta:'',nota:cobrado(a)?'Saldo':'Seña'};
   abrirForm(cobroId?'Editar cobro':'Registrar cobro 💵',[
-    {k:'fecha',l:'Fecha',t:'date',medio:1},{k:'monto',l:'Monto',t:'monto',medio:1},
-    {k:'quien',l:'¿Quién lo recibió?',t:'select',op:opQuien(),medio:1},{k:'medio',l:'Medio',t:'select',op:MEDIOS,medio:1},
-    {k:'nota',l:'Nota',ph:'Opcional'}],c,v=>{
+    {k:'monto',l:'Monto',t:'monto',medio:1},{k:'fecha',l:'¿Cuándo entró la plata?',t:'date',medio:1},
+    {k:'quien',l:'¿Quién lo recibió?',t:'select',op:opQuien(),medio:1},{k:'medio',l:'¿Cómo pagaron?',t:'select',op:MEDIOS,medio:1},
+    {k:'cuenta',l:'¿A qué cuenta o dónde entró?',t:'select',op:opCuenta()},
+    {k:'nota',l:'¿Qué es?',ph:'Seña, saldo, extra…'}],c,v=>{
       if(!v.monto)return aviso('Falta el monto');
-      if(cobroId)Object.assign(c,v);else a.cobros.push(Object.assign({id:uid(),fuente:ahoraFuenteManual()},v));
-      tocar(a);guardar();render();verAlquiler(alqId);aviso('Cobro registrado ✓');
-    },cobroId?()=>{a.cobros=a.cobros.filter(x=>x.id!==cobroId);tocar(a);guardar();render();verAlquiler(alqId)}:null);
+      if(cobroId)cambiar(c,v);else a.cobros.push(tocar(Object.assign({id:uid(),fuente:ahoraFuenteManual()},v)));
+      tocar(a,[]);guardar();render();verAlquiler(alqId);aviso('Cobro registrado ✓');
+    },cobroId?()=>{a.cobros=a.cobros.filter(x=>x.id!==cobroId);D.borrados[cobroId]=Date.now();tocar(a,[]);guardar();render();verAlquiler(alqId)}:null);
 }
 function eliminarAlq(id){if(!confirm('¿Eliminar este alquiler y sus cobros?'))return;borrarDe('alquileres',id);guardar();cerrarHoja();render();aviso('Eliminado')}
 
@@ -482,9 +509,10 @@ function formMov(id,tipo){
     {k:'concepto',l:'¿Qué fue?',ph:t==='ingreso'?'Ej: desayuno extra':'Ej: 4 colchonetas nuevas'},
     {k:'monto',l:'Monto',t:'monto',medio:1},{k:'categoria',l:'Categoría',t:'select',op:[['__g','Ingresos'],...CAT_ING,['__g','Gastos'],...CAT_EGR],medio:1},
     {k:'quien',l:t==='ingreso'?'¿Quién lo recibió?':'¿Quién pagó?',t:'select',op:opQuien(),medio:1},{k:'medio',l:'Medio',t:'select',op:MEDIOS,medio:1},
+    {k:'cuenta',l:t==='ingreso'?'¿A qué cuenta o dónde entró?':'¿De qué cuenta o de dónde salió?',t:'select',op:opCuenta()},
     {k:'nota',l:'Nota',t:'area'}],m,v=>{
       if(!v.monto)return aviso('Falta el monto');
-      if(id){Object.assign(m,v);tocar(m)}else D.movimientos.push(tocar(Object.assign({id:uid(),fuente:ahoraFuenteManual()},v)));
+      if(id)cambiar(m,v);else D.movimientos.push(tocar(Object.assign({id:uid(),fuente:ahoraFuenteManual()},v)));
       guardar();cerrarHoja();render();aviso('Guardado ✓');
     },id?()=>{borrarDe('movimientos',id);guardar();cerrarHoja();render()}:null,id?m.fuente:null);
 }
@@ -514,14 +542,15 @@ function formNota(id){
     {k:'titulo',l:'Título',ph:'Ej: Llevar más alargues'},{k:'texto',l:'Detalle',t:'area'},
     {k:'alquilerId',l:'¿De qué alquiler?',t:'select',op:alqs}],n,v=>{
       if(!v.titulo&&!v.texto)return aviso('Escribí algo');
-      if(id){Object.assign(n,v);tocar(n)}else D.notas.push(tocar(Object.assign({id:uid(),fuente:ahoraFuenteManual()},v)));
+      if(id)cambiar(n,v);else D.notas.push(tocar(Object.assign({id:uid(),fuente:ahoraFuenteManual()},v)));
       guardar();cerrarHoja();render();aviso('Nota guardada ✓');
     },id?()=>{borrarDe('notas',id);guardar();cerrarHoja();render()}:null,id?n.fuente:null);
 }
 
 /* ---------- formularios ---------- */
-function abrirHoja(html){$('#hoja').innerHTML='<div class="tirador"></div>'+html;$('#velo').style.display='block';requestAnimationFrame(()=>$('#hoja').classList.add('abierta'))}
-function cerrarHoja(){$('#hoja').classList.remove('abierta');$('#velo').style.display='none'}
+let _enForm=false;
+function abrirHoja(html){_enForm=false;$('#hoja').innerHTML='<div class="tirador"></div>'+html;$('#velo').style.display='block';requestAnimationFrame(()=>$('#hoja').classList.add('abierta'))}
+function cerrarHoja(){_enForm=false;$('#hoja').classList.remove('abierta');$('#velo').style.display='none';if(_renderPend){_renderPend=false;render()}if(L.driveUrl)programarSync(300)}
 let _form=null;
 function abrirForm(titulo,campos,valores,alGuardar,alBorrar,fuente){
   _form={campos,alGuardar,alBorrar};
@@ -542,7 +571,7 @@ function abrirForm(titulo,campos,valores,alGuardar,alBorrar,fuente){
   cerrarPar();
   if(fuente)html+=bloqueFuente(fuente);
   html+=`<div class="fila" style="margin-top:6px"><button class="btn prim esp" onclick="enviarForm()">Guardar</button>${alBorrar?`<button class="btn mal" onclick="if(confirm('¿Eliminar?'))_form.alBorrar()">Eliminar</button>`:''}</div>`;
-  abrirHoja(html);
+  abrirHoja(html);_enForm=true;
 }
 function grupos(op,v){
   let out='',abierto=false;
@@ -594,6 +623,7 @@ async function textoDeArchivo(f){
 let _leyendo=false;
 async function procesarChat(texto,origen){
   if(_leyendo)return;
+  if(L.driveUrl){_estadoLectura='Trayendo lo último del Drive…';try{await sincronizar(false)}catch(e){}_estadoLectura=''}
   const todos=leerTextoChat(texto);
   if(!todos.length){aviso('No encontré mensajes de WhatsApp en ese texto');return}
   const vistos=new Set(D.chat.mensajes.map(m=>m.id));
@@ -624,11 +654,13 @@ async function interpretar(msgs,tipoFuente){
   }catch(e){error=e.message||String(e);acciones=[]}
   if(via==='local'){acciones=interpretarLocal(msgs)}
   _leyendo=false;_estadoLectura='';
+  const vistas={};
   const nuevas=acciones.filter(a=>a._msgs&&a._msgs.length).map(a=>{
     const m0=a._msgs[0];
-    return{id:uid(),estado:'pendiente',via,creado:Date.now(),accion:limpiarAccion(a),
-      fuente:{tipo:tipoFuente,autor:m0.autor,fecha:m0.fecha,hora:m0.hora,texto:a._msgs.map(m=>a._msgs.length>1?m.autor+': '+m.texto:m.texto).join('\n'),msgIds:a._msgs.map(m=>m.id)},mod:Date.now()};
-  });
+    const base=hash(a._msgs.map(m=>m.id).join(',')+'|'+a.tipo).slice(1);vistas[base]=(vistas[base]||0)+1;
+    return tocar({id:'p'+base+(vistas[base]>1?'_'+vistas[base]:''),estado:'pendiente',via,creado:Date.now(),accion:limpiarAccion(a),
+      fuente:{tipo:tipoFuente,autor:m0.autor,fecha:m0.fecha,hora:m0.hora,texto:a._msgs.map(m=>a._msgs.length>1?m.autor+': '+m.texto:m.texto).join('\n'),msgIds:a._msgs.map(m=>m.id)}});
+  }).filter(p=>!D.propuestas.some(x=>x.id===p.id));
   D.propuestas=D.propuestas.concat(nuevas);
   let asentadas=0;
   if(via==='claude'&&L.autoAsentar){nuevas.forEach(p=>{aplicarPropuesta(p);asentadas++})}
@@ -642,7 +674,7 @@ function limpiarAccion(a){const r=Object.assign({},a);delete r._msgs;delete r.me
 
 /* --- Claude --- */
 const ESQUEMA={type:'object',additionalProperties:false,required:['acciones'],properties:{acciones:{type:'array',items:{type:'object',additionalProperties:false,
-  required:['tipo','mensajes','alquiler_id','fecha','hora','cliente','telefono','direccion','motivo','homenajeada','edad','chicas','carpitas','experiencia','tematica','desayuno','extras','total','estado','monto','movimiento','concepto','categoria','quien','medio','nota_tipo','titulo','texto','resumen'],
+  required:['tipo','mensajes','alquiler_id','fecha','hora','cliente','telefono','direccion','motivo','homenajeada','edad','chicas','carpitas','experiencia','tematica','desayuno','extras','total','estado','monto','movimiento','concepto','categoria','quien','medio','cuenta','fecha_pago','nota_tipo','titulo','texto','resumen'],
   properties:{
     tipo:{type:'string',enum:['nuevo_alquiler','actualizar_alquiler','cobro','movimiento','nota']},
     mensajes:{type:'array',items:{type:'integer'}},
@@ -651,7 +683,7 @@ const ESQUEMA={type:'object',additionalProperties:false,required:['acciones'],pr
     desayuno:{type:'string',enum:['si','no','']},extras:{type:'string'},total:{type:'number'},
     estado:{type:'string',enum:['consulta','reservado','confirmado','realizado','cancelado','']},
     monto:{type:'number'},movimiento:{type:'string',enum:['ingreso','egreso','']},concepto:{type:'string'},categoria:{type:'string'},
-    quien:{type:'string'},medio:{type:'string'},nota_tipo:{type:'string',enum:['experiencia','mejora','idea','proveedor','general','']},
+    quien:{type:'string'},medio:{type:'string'},cuenta:{type:'string'},fecha_pago:{type:'string'},nota_tipo:{type:'string',enum:['experiencia','mejora','idea','proveedor','general','']},
     titulo:{type:'string'},texto:{type:'string'},resumen:{type:'string'}}}}}};
 function sistemaClaude(){
   return `Sos la asistente administrativa de "${D.negocio.nombre}", un emprendimiento de San Juan de dos socias (${socias().join(' y ')}) que arma pijamadas y experiencias con tipis (carpitas) para cumpleaños y juntadas de nenas, chicas y mujeres: llevan los tipis a la casa de la clienta, las chicas pasan la noche y al otro día hay desayuno (lo llaman Breakfast). Experiencias que ofrecen: ${EXPERIENCIAS.slice(0,3).join(', ')}. En el chat "tipis" y "carpitas" son lo mismo.
@@ -670,6 +702,9 @@ Reglas:
 - "quien" tiene que ser el nombre de una socia (${socias().join(', ')}). Si el mensaje está escrito en primera persona ("cobré", "compré", "me pagaron"), es quien lo escribió. Usá la tabla "autores" para pasar de nombre de WhatsApp a socia.
 - Si un dato aparece en varios mensajes, armá una sola acción y listá en "mensajes" todos los índices de donde sale. Cada acción tiene que citar al menos un índice.
 - No repitas algo que ya figura en "alquileres" con los mismos datos.
+- "cuenta": dónde entró (o de dónde salió) la plata, una de: ${cuentas().join(', ')}. Vacío si no se dice.
+- "fecha_pago": el día en que entró la plata de una seña o cobro (AAAA-MM-DD). Si no se dice otra cosa, es la fecha del mensaje. En nuevo_alquiler, "fecha" es el día del evento y "fecha_pago" el de la seña.
+- Si se dice el precio total y una seña ("sale 100 mil, dejaron 20 de seña"), "total" es el precio y "monto" la seña.
 - "resumen": una frase corta en castellano que explique lo que se asienta.`;
 }
 async function interpretarClaude(msgs){
@@ -747,7 +782,7 @@ function interpretarLocal(msgs){
     const t=m.texto,s=t.toLowerCase();
     const directo=/^(che\s+)?claude\b|^\s*(asent[aá]|anot[aá]|registr[aá]|carg[aá])\b/i.test(t);
     const monto=montoDe(t),fecha=fechaDe(t,m.fecha),quien=sociaDe(m.autor);
-    const vacio={tipo:'',alquiler_id:'',fecha:'',hora:'',cliente:'',telefono:'',direccion:'',motivo:'',homenajeada:'',edad:0,chicas:0,carpitas:0,experiencia:'',tematica:'',desayuno:'',extras:'',total:0,estado:'',monto:0,movimiento:'',concepto:'',categoria:'',quien:'',medio:'',nota_tipo:'',titulo:'',texto:'',resumen:'',_msgs:[m]};
+    const vacio={tipo:'',alquiler_id:'',fecha:'',hora:'',cliente:'',telefono:'',direccion:'',motivo:'',homenajeada:'',edad:0,chicas:0,carpitas:0,experiencia:'',tematica:'',desayuno:'',extras:'',total:0,estado:'',monto:0,movimiento:'',concepto:'',categoria:'',quien:'',medio:'',cuenta:'',fecha_pago:'',nota_tipo:'',titulo:'',texto:'',resumen:'',_msgs:[m]};
     const esAlq=/reserv|alquil|pijamada|cumple|juntada|quieren las carpit|piden las carpit|tipis? para|nos contrat/.test(s);
     const esEgr=/\b(compr[eéoa]\w*|gast[eéoa]\w*|pagu[eé]|pagamos|invert\w*|inversi[oó]n|nos cost[oó]|me cost[oó])/.test(s);
     const esCobro=/\b(cobr\w*|señ[aó]|seña|transfiri\w*|deposit\w*|me pas[oó]|nos pas[oó]|pag[oó]\b|recib[ií]\w*|me pagaron|nos pagaron|abon[oó])/.test(s);
@@ -758,12 +793,12 @@ function interpretarLocal(msgs){
       const a=Object.assign({},vacio,{tipo:r&&r.fecha===fecha?'actualizar_alquiler':'nuevo_alquiler',alquiler_id:r&&r.fecha===fecha?r.id:'',fecha,
         hora:hora[1]?p2(hora[1])+':'+(hora[2]||'00'):'',cliente:nombreDe(t),direccion:((t.match(/\b(?:en|calle|direcci[oó]n:?)\s+((?:av\.?|avenida|calle|barrio)?\s*[A-ZÁÉÍÓÚ][\wáéíóúñ.]*(?:\s[A-Za-zÁÉÍÓÚáéíóúñ.]+){0,3}\s\d{1,5})/i)||[])[1]||''),motivo:/cumple/.test(s)?'Cumpleaños':/juntada/.test(s)?'Juntada de amigas':'Pijamada',
         chicas:numDe(t,/(\d+|\w+)\s*(?:nenas|chicas|niñas|chicos|invitad|amigas)/),carpitas:numDe(t,/(\d+|\w+)\s*(?:carpit|tipi)/),experiencia:/\bspa\b/.test(s)?'Spa':/play ?night/.test(s)?'Play Night':/pijamada/.test(s)?'Pijamada tradicional':'',edad:numDe(t,/(?:cumple|cumplen?|de)\s+(\d{1,2})\s*(?:años)/),
-        desayuno:/desayuno/.test(s)?'si':'',estado:/señ/.test(s)?'confirmado':'reservado',quien,medio:medioDe(t),resumen:'Alquiler para el '+fechaCorta(fecha)});
+        desayuno:/desayuno/.test(s)?'si':'',estado:/señ/.test(s)?'confirmado':'reservado',quien,medio:medioDe(t),cuenta:cuentaDe(t),resumen:'Alquiler para el '+fechaCorta(fecha)});
       if(/señ|cobr|pag/.test(s))a.monto=monto;else a.total=monto;
       out.push(a);return;
     }
-    if(esEgr&&monto){out.push(Object.assign({},vacio,{tipo:'movimiento',movimiento:'egreso',fecha:m.fecha,monto,concepto:t.split(/\n/)[0].slice(0,80),categoria:categoriaDe(t),quien,medio:medioDe(t),resumen:'Gasto de '+m$(monto)}));return}
-    if(esCobro&&monto){const r=alqPorNombre(t);out.push(Object.assign({},vacio,{tipo:r?'cobro':'movimiento',alquiler_id:r?r.id:'',movimiento:r?'':'ingreso',categoria:r?'':'Alquiler',concepto:t.split(/\n/)[0].slice(0,80),fecha:m.fecha,monto,quien,medio:medioDe(t),resumen:'Cobro de '+m$(monto)+(r?' · '+(r.cliente||r.homenajeada):'')}));return}
+    if(esEgr&&monto){out.push(Object.assign({},vacio,{tipo:'movimiento',movimiento:'egreso',fecha:m.fecha,monto,concepto:t.split(/\n/)[0].slice(0,80),categoria:categoriaDe(t),quien,medio:medioDe(t),cuenta:cuentaDe(t),resumen:'Gasto de '+m$(monto)}));return}
+    if(esCobro&&monto){const r=alqPorNombre(t);out.push(Object.assign({},vacio,{tipo:r?'cobro':'movimiento',alquiler_id:r?r.id:'',movimiento:r?'':'ingreso',categoria:r?'':'Alquiler',concepto:t.split(/\n/)[0].slice(0,80),fecha:m.fecha,monto,quien,medio:medioDe(t),cuenta:cuentaDe(t),resumen:'Cobro de '+m$(monto)+(r?' · '+(r.cliente||r.homenajeada):'')}));return}
     if(esNota||directo){out.push(Object.assign({},vacio,{tipo:'nota',nota_tipo:/mejorar|la pr[oó]xima|ojo con|falt/.test(s)?'mejora':/idea/.test(s)?'idea':/proveedor/.test(s)?'proveedor':esNota?'experiencia':'general',
       titulo:t.replace(/^(che\s+)?claude[,:]?\s*/i,'').replace(/^(asent[aá]|anot[aá]|registr[aá]|carg[aá])\s+(que\s+)?/i,'').replace(/^./,c=>c.toUpperCase()).split(/[.\n!?]/)[0].slice(0,70),texto:t.replace(/^(che\s+)?claude[,:]?\s*/i,''),resumen:'Nota para la bitácora'}));}
   });
@@ -779,48 +814,48 @@ function aplicarPropuesta(p){
   let res=null;
   const buscar=()=>D.alquileres.find(x=>x.id===a.alquiler_id);
   if(a.tipo==='actualizar_alquiler'&&buscar()){
-    const al=buscar();p.antes=JSON.parse(JSON.stringify(al));Object.assign(al,datosAlq());
-    if(a.monto>0)al.cobros.push({id:uid(),fecha:f.fecha,monto:a.monto,quien,medio:a.medio||'',fuente:f});
-    tocar(al);res={col:'alquileres',id:al.id,act:true};
+    const al=buscar();p.antes=JSON.parse(JSON.stringify(al));cambiar(al,datosAlq());
+    if(a.monto>0){al.cobros.push(tocar({id:p.id+'c',fecha:a.fecha_pago||f.fecha,monto:a.monto,quien,medio:a.medio||'',cuenta:a.cuenta||'',nota:'Seña',fuente:f}));tocar(al,[])}
+    res={col:'alquileres',id:al.id,act:true};
   }else if(a.tipo==='nuevo_alquiler'||a.tipo==='actualizar_alquiler'){
-    const n=tocar(Object.assign({id:uid(),cobros:[],estado:'reservado',motivo:'Pijamada',fuente:f},datosAlq()));
-    if(!n.fecha)n.fecha=f.fecha;
-    if(a.monto>0)n.cobros.push({id:uid(),fecha:f.fecha,monto:a.monto,quien,medio:a.medio||'',fuente:f});
-    D.alquileres.push(n);res={col:'alquileres',id:n.id};
+    const n=Object.assign({id:p.id+'a',cobros:[],estado:'reservado',motivo:'Pijamada',fuente:f},datosAlq());
+    if(!n.fecha)n.fecha=f.fecha;tocar(n);
+    if(a.monto>0)n.cobros.push(tocar({id:p.id+'c',fecha:a.fecha_pago||f.fecha,monto:a.monto,quien,medio:a.medio||'',cuenta:a.cuenta||'',nota:'Seña',fuente:f}));
+    D.alquileres=D.alquileres.filter(x=>x.id!==n.id);D.alquileres.push(n);res={col:'alquileres',id:n.id};
   }else if(a.tipo==='cobro'&&buscar()){
-    const al=buscar();const c={id:uid(),fecha:a.fecha||f.fecha,monto:a.monto,quien,medio:a.medio||'',fuente:f};
-    al.cobros.push(c);tocar(al);res={col:'cobro',id:c.id,alq:al.id};
+    const al=buscar();const c=tocar({id:p.id+'c',fecha:a.fecha_pago||a.fecha||f.fecha,monto:a.monto,quien,medio:a.medio||'',cuenta:a.cuenta||'',fuente:f});
+    al.cobros=al.cobros.filter(x=>x.id!==c.id);al.cobros.push(c);tocar(al,[]);res={col:'cobro',id:c.id,alq:al.id};
   }else if(a.tipo==='cobro'||a.tipo==='movimiento'){
     const tipo=a.tipo==='cobro'?'ingreso':(a.movimiento||'egreso');
-    const n=tocar({id:uid(),tipo,fecha:a.fecha||f.fecha,monto:a.monto||0,concepto:a.concepto||a.resumen,categoria:a.categoria||(tipo==='ingreso'?'Alquiler':'Otros gastos'),quien,medio:a.medio||'',fuente:f});
-    D.movimientos.push(n);res={col:'movimientos',id:n.id};
+    const n=tocar({id:p.id+'m',cuenta:a.cuenta||'',tipo,fecha:a.fecha_pago||a.fecha||f.fecha,monto:a.monto||0,concepto:a.concepto||a.resumen,categoria:a.categoria||(tipo==='ingreso'?'Alquiler':'Otros gastos'),quien,medio:a.medio||'',fuente:f});
+    D.movimientos=D.movimientos.filter(x=>x.id!==n.id);D.movimientos.push(n);res={col:'movimientos',id:n.id};
   }else{
-    const n=tocar({id:uid(),tipo:a.nota_tipo||'general',fecha:f.fecha,titulo:a.titulo||a.resumen,texto:a.texto||f.texto,alquilerId:a.alquiler_id||'',fuente:f});
-    D.notas.push(n);res={col:'notas',id:n.id};
+    const n=tocar({id:p.id+'n',tipo:a.nota_tipo||'general',fecha:f.fecha,titulo:a.titulo||a.resumen,texto:a.texto||f.texto,alquilerId:a.alquiler_id||'',fuente:f});
+    D.notas=D.notas.filter(x=>x.id!==n.id);D.notas.push(n);res={col:'notas',id:n.id};
   }
-  p.estado='asentado';p.resultado=res;tocar(p);
+  p.estado='asentado';p.resultado=res;tocar(p,['estado','resultado','antes']);
 }
 function asentar(id){const p=D.propuestas.find(x=>x.id===id);aplicarPropuesta(p);guardar();render();aviso('Asentado ✓')}
 function asentarTodo(){pendientes().forEach(aplicarPropuesta);guardar();render();aviso('Todo asentado ✓')}
-function descartar(id){const p=D.propuestas.find(x=>x.id===id);p.estado='descartado';tocar(p);guardar();render()}
+function descartar(id){const p=D.propuestas.find(x=>x.id===id);p.estado='descartado';tocar(p,['estado']);guardar();render()}
 function deshacer(id){
   const p=D.propuestas.find(x=>x.id===id);const r=p.resultado;if(!r)return;
-  if(r.col==='cobro'){const al=D.alquileres.find(x=>x.id===r.alq);if(al){al.cobros=al.cobros.filter(c=>c.id!==r.id);tocar(al)}}
+  if(r.col==='cobro'){const al=D.alquileres.find(x=>x.id===r.alq);if(al){al.cobros=al.cobros.filter(c=>c.id!==r.id);D.borrados[r.id]=Date.now();tocar(al,[])}}
   else if(r.act&&p.antes){const i=D.alquileres.findIndex(x=>x.id===r.id);if(i>=0)D.alquileres[i]=tocar(p.antes)}
   else borrarDe(r.col,r.id);
-  p.estado='pendiente';p.resultado=null;tocar(p);guardar();render();aviso('Deshecho: quedó para revisar');
+  p.estado='pendiente';p.resultado=null;tocar(p,['estado','resultado']);guardar();render();aviso('Deshecho: quedó para revisar');
 }
 function editarPropuesta(id){
   const p=D.propuestas.find(x=>x.id===id);const a=p.accion;
-  const vals={tipo:a.tipo,fecha:a.fecha||p.fuente.fecha,monto:a.monto||a.total||'',cliente:a.cliente,concepto:a.concepto||a.titulo,texto:a.texto,quien:a.quien?sociaDe(a.quien):sociaDe(p.fuente.autor),categoria:a.categoria,movimiento:a.movimiento||'egreso',nota_tipo:a.nota_tipo||'general',alquiler_id:a.alquiler_id||''};
+  const vals={cuenta:a.cuenta||'',tipo:a.tipo,fecha:a.fecha||p.fuente.fecha,monto:a.monto||a.total||'',cliente:a.cliente,concepto:a.concepto||a.titulo,texto:a.texto,quien:a.quien?sociaDe(a.quien):sociaDe(p.fuente.autor),categoria:a.categoria,movimiento:a.movimiento||'egreso',nota_tipo:a.nota_tipo||'general',alquiler_id:a.alquiler_id||''};
   const alqs=[['','— Ninguno / nuevo —']].concat(alquileresOrden().slice(-40).reverse().map(x=>[x.id,fechaCorta(x.fecha)+' · '+(x.cliente||'')]));
   abrirForm('Corregir antes de asentar',[
     {k:'tipo',l:'¿Qué es?',t:'select',op:[['nuevo_alquiler','⛺ Alquiler nuevo'],['cobro','💵 Cobro de un alquiler'],['movimiento','💰 Ingreso o gasto'],['nota','📝 Nota']],medio:1},
     {k:'fecha',l:'Fecha',t:'date',medio:1},{k:'monto',l:'Monto o precio',t:'monto',medio:1},{k:'quien',l:'¿Quién?',t:'select',op:opQuien(),medio:1},
     {k:'alquiler_id',l:'Alquiler',t:'select',op:alqs},{k:'cliente',l:'Cliente (si es alquiler nuevo)'},
     {k:'movimiento',l:'Si es plata',t:'select',op:[['egreso','Gasto'],['ingreso','Ingreso']],medio:1},{k:'categoria',l:'Categoría',t:'select',op:[['','—'],['__g','Ingresos'],...CAT_ING,['__g','Gastos'],...CAT_EGR],medio:1},
-    {k:'concepto',l:'Concepto o título'},{k:'nota_tipo',l:'Tipo de nota',t:'select',op:Object.entries(TIPOS_NOTA).map(([k,[i,t]])=>[k,i+' '+t])},{k:'texto',l:'Detalle',t:'area'}],vals,v=>{
-      Object.assign(a,{tipo:v.tipo,fecha:v.fecha,quien:v.quien,alquiler_id:v.alquiler_id,cliente:v.cliente,movimiento:v.movimiento,categoria:v.categoria,concepto:v.concepto,titulo:v.concepto,nota_tipo:v.nota_tipo,texto:v.texto});
+    {k:'cuenta',l:'¿A qué cuenta o dónde? (si es plata)',t:'select',op:opCuenta()},{k:'concepto',l:'Concepto o título'},{k:'nota_tipo',l:'Tipo de nota',t:'select',op:Object.entries(TIPOS_NOTA).map(([k,[i,t]])=>[k,i+' '+t])},{k:'texto',l:'Detalle',t:'area'}],vals,v=>{
+      Object.assign(a,{cuenta:v.cuenta,tipo:v.tipo,fecha:v.fecha,quien:v.quien,alquiler_id:v.alquiler_id,cliente:v.cliente,movimiento:v.movimiento,categoria:v.categoria,concepto:v.concepto,titulo:v.concepto,nota_tipo:v.nota_tipo,texto:v.texto});
       if(v.tipo==='nuevo_alquiler'){a.total=v.monto;a.monto=0}else a.monto=v.monto;
       if(v.tipo==='nuevo_alquiler'&&v.alquiler_id)a.tipo='actualizar_alquiler';
       aplicarPropuesta(p);guardar();cerrarHoja();render();aviso('Asentado ✓');
@@ -896,8 +931,8 @@ function informe(){
     <div class="card"><h3>Últimos 6 meses</h3>${graficoMeses(todos,ym||ymDe(hoy()))}</div>
     <h3>Alquileres (${alqs.length})</h3><table><tr><th>Fecha</th><th>Cliente</th><th>Motivo</th><th>Chicas</th><th>Precio</th><th>Cobrado</th><th>Estado</th><th>Origen</th></tr>
     ${alqs.map(a=>`<tr><td>${ddmm(a.fecha)}</td><td>${h(a.cliente)}${a.homenajeada?' ('+h(a.homenajeada)+')':''}</td><td>${h(a.motivo)}</td><td>${a.chicas||''}</td><td>${m$(a.total)}</td><td>${m$(cobrado(a))}</td><td>${ESTADOS[a.estado]||''}</td><td>${fuenteTexto(a.fuente)}</td></tr>`).join('')}</table>
-    <h3>Movimientos (${movs.length})</h3><table><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Quién</th><th>Monto</th><th>Origen</th></tr>
-    ${movs.map(m=>`<tr><td>${ddmm(m.fecha)}</td><td>${h(m.concepto)}</td><td>${h(m.categoria)}</td><td>${h(m.quien||'')}</td><td style="color:${m.tipo==='ingreso'?'#4f8a45':'#c0573f'}">${m.tipo==='ingreso'?'+':'−'}${m$(m.monto)}</td><td>${fuenteTexto(m.fuente)}</td></tr>`).join('')}</table>
+    <h3>Movimientos (${movs.length})</h3><table><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Quién</th><th>Cuenta</th><th>Monto</th><th>Origen</th></tr>
+    ${movs.map(m=>`<tr><td>${ddmm(m.fecha)}</td><td>${h(m.concepto)}</td><td>${h(m.categoria)}</td><td>${h(m.quien||'')}</td><td>${h(m.cuenta||'')}</td><td style="color:${m.tipo==='ingreso'?'#4f8a45':'#c0573f'}">${m.tipo==='ingreso'?'+':'−'}${m$(m.monto)}</td><td>${fuenteTexto(m.fuente)}</td></tr>`).join('')}</table>
     ${notas.length?`<h3>Bitácora</h3><table><tr><th>Fecha</th><th>Tipo</th><th>Nota</th><th>Origen</th></tr>${notas.map(n=>`<tr><td>${ddmm(n.fecha)}</td><td>${(TIPOS_NOTA[n.tipo]||TIPOS_NOTA.general).join(' ')}</td><td><b>${h(n.titulo)}</b> ${h(n.texto)}</td><td>${fuenteTexto(n.fuente)}</td></tr>`).join('')}</table>`:''}`;
   setTimeout(()=>window.print(),100);
 }
@@ -909,21 +944,23 @@ function rAjustes(){
   return `<h2>Ajustes ⚙️</h2>
   <a class="btn ancho" style="text-decoration:none;margin-bottom:14px" href="./instructivo/">📖 Cómo se usa la app</a>
   <div class="card"><h3>El emprendimiento</h3>
-    <div class="campo"><label>Nombre</label><input value="${h(D.negocio.nombre)}" onchange="D.negocio.nombre=this.value;tocar(D.negocio);guardar();render()"></div>
-    <div class="dos"><div class="campo"><label>Socia 1</label><input value="${h(D.negocio.socias[0]||'')}" onchange="D.negocio.socias[0]=this.value.trim();tocar(D.negocio);guardar()"></div>
-    <div class="campo"><label>Socia 2</label><input value="${h(D.negocio.socias[1]||'')}" onchange="D.negocio.socias[1]=this.value.trim();tocar(D.negocio);guardar()"></div></div></div>
+    <div class="campo"><label>Nombre</label><input value="${h(D.negocio.nombre)}" onchange="D.negocio.nombre=this.value;tocar(D.negocio,['nombre']);guardar();render()"></div>
+    <div class="dos"><div class="campo"><label>Socia 1</label><input value="${h(D.negocio.socias[0]||'')}" onchange="D.negocio.socias[0]=this.value.trim();tocar(D.negocio,['socias']);guardar()"></div>
+    <div class="campo"><label>Socia 2</label><input value="${h(D.negocio.socias[1]||'')}" onchange="D.negocio.socias[1]=this.value.trim();tocar(D.negocio,['socias']);guardar()"></div></div>
+    <div class="campo"><label>¿Dónde entra la plata? Una cuenta por renglón</label><textarea style="min-height:84px" onchange="D.negocio.cuentas=this.value.split(/\\n/).map(x=>x.trim()).filter(Boolean);tocar(D.negocio,['cuentas']);guardar()">${h(cuentas().join('\n'))}</textarea><div class="sm">Ej: Mercado Pago de Vane, Banco de Caro, Efectivo (caja).</div></div></div>
   ${autores.length?`<div class="card"><h3>¿Quién es quién en el chat?</h3><div class="sm" style="margin-bottom:8px">Así la app sabe a qué socia corresponde cada nombre de WhatsApp.</div>
-    ${(window._autores=autores).map((a,i)=>`<div class="fila" style="margin-bottom:8px"><span class="esp" style="font-weight:700">${h(a)}</span><select style="border:1.5px solid var(--linea);border-radius:12px;padding:8px" onchange="D.alias[_autores[${i}]]=this.value;guardar()">
+    ${(window._autores=autores).map((a,i)=>`<div class="fila" style="margin-bottom:8px"><span class="esp" style="font-weight:700">${h(a)}</span><select style="border:1.5px solid var(--linea);border-radius:12px;padding:8px" onchange="D.alias[_autores[${i}]]=this.value;D.aliasF[_autores[${i}]]=Date.now();guardar()">
       <option value="">—</option>${socias().map(s=>`<option ${sociaDe(a)===s?'selected':''}>${h(s)}</option>`).join('')}</select></div>`).join('')}</div>`:''}
   <div class="card"><h3>✨ Claude lee el chat</h3>
     <div class="sm" style="margin-bottom:8px">Con una clave de Claude la app entiende lo que se habla en el grupo y asienta sola alquileres, cobros, gastos y notas. La clave queda guardada solo en este teléfono. <a href="./instructivo/claude.html" style="color:var(--terra);font-weight:800">📖 Cómo sacar la clave</a></div>
     <div class="campo"><label>Clave de Claude</label><input type="password" placeholder="sk-ant-…" value="${h(L.claudeKey)}" onchange="L.claudeKey=this.value.trim();guardarL();render()"></div>
     <label class="check"><input type="checkbox" ${L.autoAsentar?'checked':''} onchange="L.autoAsentar=this.checked;guardarL()"> Asentar sin preguntar (se puede deshacer)</label></div>
   <div class="card"><h3>☁️ Google Drive (opcional)</h3>
-    <div class="sm" style="margin-bottom:8px">Cuando tengan el mail compartido, se conecta un Drive y las dos ven lo mismo desde sus teléfonos, con una planilla que se actualiza sola. Mientras tanto todo queda guardado en este teléfono.</div>
-    <div class="campo"><label>Dirección del Drive (la da el script)</label><input placeholder="https://script.google.com/macros/s/…/exec" value="${h(L.driveUrl)}" onchange="L.driveUrl=this.value.trim();guardarL();pintarSync()"></div>
+    <div class="sm" style="margin-bottom:8px">Con el Drive conectado, las dos ven lo mismo en vivo: lo que asienta una aparece en el teléfono de la otra en segundos, y queda una planilla en el Drive. Sin Drive, todo queda solo en este teléfono.</div>
+    <div class="campo"><label>Dirección del Drive (la da el script)</label><input placeholder="https://script.google.com/macros/s/…/exec" value="${h(L.driveUrl)}" onchange="L.driveUrl=this.value.trim();L.rev='';L.pend=true;guardarL();pintarSync()"></div>
     <div class="campo"><label>Clave del Drive</label><input type="password" value="${h(L.driveClave)}" onchange="L.driveClave=this.value.trim();guardarL()"></div>
-    <button class="btn prim ancho" onclick="sincronizar(true)">Conectar y sincronizar</button></div>
+    <button class="btn prim ancho" onclick="L.pend=true;guardarL();sincronizar(true)">Conectar y sincronizar</button>
+    ${L.driveUrl?`<div class="sm" style="margin-top:8px">${L.errorSync?'⚠️ Último intento: '+h(L.errorSync)+'. Se reintenta solo.':L.ultimaSync?'✓ En vivo: revisa novedades cada 8 segundos mientras la app está abierta.':''}</div>`:''}</div>
   <div class="card"><h3>Copias</h3>
     <div class="fila"><button class="btn esp" onclick="descargarCopia()">⬇️ Descargar copia</button><button class="btn esp" onclick="$('#archivoCopia').click()">⬆️ Restaurar copia</button></div>
     ${!D.alquileres.length&&!D.movimientos.length?`<button class="btn ancho" style="margin-top:10px" onclick="cargarEjemplo()">👀 Ver con datos de ejemplo</button>`:''}
@@ -954,35 +991,116 @@ function cargarEjemplo(){
 }
 function borrarEjemplo(){['alquileres','movimientos','notas'].forEach(c=>D[c].filter(x=>x.ejemplo).forEach(x=>borrarDe(c,x.id)));guardar();render();aviso('Ejemplo borrado')}
 
-/* ---------- Drive ---------- */
-function fusionar(a,b){
-  if(!b||!b.v)return a;if(!a||!a.v)return b;
-  const r=nuevoD();r.borrados=Object.assign({},a.borrados,b.borrados);
-  r.negocio=(b.negocio&&(b.negocio.mod||0)>(a.negocio.mod||0))?b.negocio:a.negocio;
-  r.alias=Object.assign({},b.alias,a.alias);
-  ['alquileres','movimientos','notas','propuestas'].forEach(c=>{const m={};(a[c]||[]).concat(b[c]||[]).forEach(x=>{if(!m[x.id]||(x.mod||0)>(m[x.id].mod||0))m[x.id]=x});r[c]=Object.values(m).filter(x=>!r.borrados[x.id])});
-  const mm={};(a.chat.mensajes||[]).concat(b.chat.mensajes||[]).forEach(x=>mm[x.id]=x);
-  r.chat={mensajes:Object.values(mm).sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora)).slice(-4000),ultimaLectura:((a.chat.ultimaLectura||{}).cuando||0)>((b.chat.ultimaLectura||{}).cuando||0)?a.chat.ultimaLectura:b.chat.ultimaLectura};
+/* ---------- Drive: sincronización en vivo ---------- */
+/*FUSION — mismo código en la app y en el script de Drive*/
+function fusionarItem(x, y) {
+  var mx = x.mod || 0, my = y.mod || 0, fx = x._f, fy = y._f;
+  var r = {}, f = {};
+  Object.keys(x).concat(Object.keys(y)).forEach(function (k) {
+    if (k === '_f' || k === 'mod' || k in r) return;
+    var ta = fx ? (fx[k] || 0) : mx, tb = fy ? (fy[k] || 0) : my;
+    var usaY;
+    if (!(k in x)) usaY = true;
+    else if (!(k in y)) usaY = false;
+    else if (ta !== tb) usaY = tb > ta;
+    else usaY = JSON.stringify(y[k]) > JSON.stringify(x[k]);
+    r[k] = usaY ? y[k] : x[k]; f[k] = usaY ? tb : ta;
+  });
+  r.mod = Math.max(mx, my); r._f = f;
   return r;
 }
-let _sync=null,_sincronizando=false;
-function programarSync(){if(!L.driveUrl)return;clearTimeout(_sync);_sync=setTimeout(()=>sincronizar(false),2500)}
-async function sincronizar(manual){
-  if(!L.driveUrl){if(manual){aviso('Configurá el Drive en Ajustes');ir('ajustes')}return}
-  if(_sincronizando)return;_sincronizando=true;pintarSync('Sincronizando…');
-  try{
-    const r=await fetch(L.driveUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:L.driveClave,datos:D})});
-    const j=await r.json();if(!j.ok)throw new Error(j.error||'Drive rechazó el pedido');
-    D=fusionar(D,j.datos);localStorage.setItem(KEY,JSON.stringify(D));L.ultimaSync=Date.now();guardarL();
-    if(!_hojaAbierta())render();if(manual)aviso('Drive al día ✓');
-  }catch(e){if(manual)aviso('No se pudo sincronizar: '+e.message);pintarSync('Sin conexión con Drive')}
-  _sincronizando=false;pintarSync();
+function fusionarLista(la, lb, vivo, conCobros) {
+  var m = {}, orden = [];
+  (la || []).concat(lb || []).forEach(function (x) {
+    if (!x || !x.id) return;
+    if (!m[x.id]) { m[x.id] = x; orden.push(x.id); return; }
+    var prev = m[x.id], r = fusionarItem(prev, x);
+    if (conCobros) r.cobros = fusionarLista(prev.cobros, x.cobros, vivo, false);
+    m[x.id] = r;
+  });
+  return orden.map(function (id) {
+    var x = m[id];
+    if (conCobros && x.cobros) { x = Object.assign({}, x); x.cobros = fusionarLista(x.cobros, [], vivo, false); }
+    return x;
+  }).filter(vivo);
+}
+function fusionarMapa(ma, fa, mb, fb, r, rf) {
+  ma = ma || {}; mb = mb || {}; fa = fa || {}; fb = fb || {};
+  Object.keys(ma).concat(Object.keys(mb)).forEach(function (k) {
+    if (k in r) return;
+    var ta = fa[k] || 0, tb = fb[k] || 0, usaB;
+    if (!(k in ma)) usaB = true; else if (!(k in mb)) usaB = false;
+    else if (ta !== tb) usaB = tb > ta; else usaB = String(mb[k]) > String(ma[k]);
+    r[k] = usaB ? mb[k] : ma[k]; rf[k] = Math.max(ta, tb);
+  });
+}
+function fusionarDatos(a, b) {
+  if (!b || !b.v) return a;
+  if (!a || !a.v) return b;
+  var bor = {};
+  [a.borrados || {}, b.borrados || {}].forEach(function (o) {
+    Object.keys(o).forEach(function (k) { if (!(bor[k] >= o[k])) bor[k] = o[k]; });
+  });
+  var vivo = function (x) { return !(bor[x.id] >= (x.mod || 0)); };
+  var r = {};
+  Object.keys(a).concat(Object.keys(b)).forEach(function (k) { if (!(k in r)) r[k] = k in a ? a[k] : b[k]; });
+  r.v = 1; r.borrados = bor;
+  r.negocio = fusionarItem(a.negocio || {}, b.negocio || {});
+  r.alias = {}; r.aliasF = {};
+  fusionarMapa(a.alias, a.aliasF, b.alias, b.aliasF, r.alias, r.aliasF);
+  ['alquileres', 'movimientos', 'notas', 'propuestas'].forEach(function (c) {
+    r[c] = fusionarLista(a[c], b[c], vivo, c === 'alquileres');
+  });
+  var mm = {};
+  ((a.chat || {}).mensajes || []).concat((b.chat || {}).mensajes || []).forEach(function (x) { if (!mm[x.id]) mm[x.id] = x; });
+  var la = (a.chat || {}).ultimaLectura, lb = (b.chat || {}).ultimaLectura;
+  r.chat = {
+    mensajes: Object.keys(mm).map(function (k) { return mm[k]; })
+      .sort(function (x, y) { return (x.fecha + x.hora + x.id).localeCompare(y.fecha + y.hora + y.id); }).slice(-4000),
+    ultimaLectura: ((la || {}).cuando || 0) >= ((lb || {}).cuando || 0) ? la : lb
+  };
+  return r;
+}
+/*FIN FUSION*/
+let _sync=null,_promSync=null,_otraVez=false,_cambios=0,_renderPend=false;
+function programarSync(ms){if(!L.driveUrl)return;clearTimeout(_sync);_sync=setTimeout(()=>sincronizar(false),ms==null?600:ms)}
+function firma(d){let n=0,s=0;const sum=x=>{n++;s=(s+(x.mod||0)%1e9)%1e15};['alquileres','movimientos','notas','propuestas'].forEach(c=>(d[c]||[]).forEach(x=>{sum(x);(x.cobros||[]).forEach(sum)}));
+  return [n,s,(d.negocio||{}).mod||0,((d.chat||{}).mensajes||[]).length,Object.keys(d.borrados||{}).length,JSON.stringify(d.alias||{})].join('|')}
+function sincronizar(manual){
+  if(!L.driveUrl){if(manual===true){aviso('Configurá el Drive en Ajustes');ir('ajustes')}return Promise.resolve()}
+  if(_enForm){programarSync(2000);return Promise.resolve()}
+  if(_promSync){_otraVez=true;return _promSync}
+  _promSync=(async()=>{
+    const n0=_cambios,subir=L.pend||manual===true;
+    if(subir)pintarSync('⏳ Subiendo…');
+    try{
+      const ctl=new AbortController();const tope=setTimeout(()=>ctl.abort(),30000);
+      const cuerpo=subir?{clave:L.driveClave,accion:'fusionar',datos:D}:{clave:L.driveClave,accion:'leer',rev:L.rev||''};
+      const r=await fetch(L.driveUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(cuerpo),signal:ctl.signal});
+      clearTimeout(tope);
+      const j=await r.json();if(!j.ok)throw new Error(j.error||'Drive rechazó el pedido');
+      // si mientras tanto se abrió un formulario, no se toca nada: se vuelve a pedir al cerrarlo
+      const aplazar=!!(j.datos&&_enForm);
+      if(j.datos&&!aplazar){
+        const f0=firma(D);D=migrar(fusionarDatos(D,j.datos));localStorage.setItem(KEY,JSON.stringify(D));
+        if(firma(D)!==f0){if(_hojaAbierta())_renderPend=true;else render();if(manual!==true)aviso('🔄 Llegaron novedades')}
+      }
+      if(j.rev&&!aplazar)L.rev=String(j.rev);
+      if(subir&&_cambios===n0&&!aplazar)L.pend=false;
+      L.ultimaSync=Date.now();L.errorSync='';guardarL();
+      if(manual===true)aviso('Drive al día ✓');
+    }catch(e){L.errorSync=e.name==='AbortError'?'el Drive tardó demasiado':(e.message||'sin conexión');guardarL();if(manual===true)aviso('No se pudo sincronizar: '+L.errorSync)}
+    _promSync=null;pintarSync();
+    if(_otraVez||(L.pend&&_cambios!==n0)){_otraVez=false;programarSync(250)}
+    else if(L.pend&&L.errorSync)programarSync(8000);
+  })();
+  return _promSync;
 }
 function _hojaAbierta(){return $('#hoja').classList.contains('abierta')}
 function pintarSync(t){
   const el=$('#estadoSync');if(!el)return;
   if(t){el.textContent=t;return}
-  el.textContent=!L.driveUrl?'Guardado en este teléfono':L.ultimaSync?'☁️ Drive al día · '+new Date(L.ultimaSync).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'☁️ Drive sin sincronizar';
+  el.textContent=!L.driveUrl?'Guardado en este teléfono':L.errorSync?'⚠️ Sin conexión · se sube cuando vuelva':L.pend?'⏳ Cambios por subir':L.ultimaSync?'🟢 En vivo · al día '+new Date(L.ultimaSync).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'☁️ Conectando…';
 }
 
 /* ---------- lo compartido desde WhatsApp ---------- */
@@ -1004,6 +1122,9 @@ if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWo
 if(new URLSearchParams(location.search).has('compartido'))leerCompartido();
 if(L.driveUrl)sincronizar(false);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&L.driveUrl)sincronizar(false)});
+window.addEventListener('online',()=>{if(L.driveUrl)sincronizar(false)});
+window.addEventListener('focus',()=>{if(L.driveUrl)sincronizar(false)});
+setInterval(()=>{if(L.driveUrl&&document.visibilityState==='visible'&&!_leyendo)sincronizar(false)},8000);
 </script>
 </body>
 </html>
