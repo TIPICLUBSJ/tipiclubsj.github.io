@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3e8d8">
+<link rel="icon" href="../icono-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<title>Cómo usar la app · Tipi Club</title>
+<style>
+:root{--oliva:#5c6a48;--terra:#b5683f;--rosa:#d9a09a;--rosa2:#f6e4df;--sol2:#f8ecda;--menta2:#e6eedc;--crema:#faf6ef;--tinta:#3e4535;--suave:#8b836f;--linea:#ece3d4;--mal:#c0573f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--crema);color:var(--tinta);font-family:Nunito,system-ui,sans-serif;font-size:16px;line-height:1.45}
+.hoja{max-width:820px;margin:0 auto;padding:18px 16px 40px}
+.tapa{display:flex;align-items:center;gap:14px;background:linear-gradient(120deg,#f3e8d8,#f2e3dc);border-radius:26px;padding:18px;margin-bottom:16px}
+.tapa svg{flex:none;width:74px;height:74px}
+h1,h2{font-family:Fredoka,Nunito,sans-serif;color:var(--oliva);font-weight:600;margin:0}
+h1{font-size:27px;line-height:1.15}
+.tapa p{margin:4px 0 0;color:var(--suave);font-weight:700}
+h2{font-size:23px;margin:26px 2px 6px;display:flex;align-items:center;gap:10px}
+h2 .n{flex:none;width:36px;height:36px;border-radius:50%;background:var(--terra);color:#fff;display:grid;place-items:center;font-size:19px}
+.bajada{margin:0 2px 12px;color:var(--suave);font-weight:700}
+.idea{background:var(--oliva);color:#fff;border-radius:22px;padding:16px 18px;font-size:18px;font-weight:700}
+.idea b{color:#f6d9a8}
+.card{background:#fff;border-radius:22px;padding:16px;margin-bottom:14px;box-shadow:0 6px 20px rgba(90,75,45,.10);break-inside:avoid}
+.paso{display:flex;gap:16px;align-items:flex-start}
+.paso .txt{flex:1;min-width:0}
+.paso h3{margin:0 0 6px;font-size:18px;font-weight:800}
+.paso p{margin:0 0 8px}
+.cap{flex:none;width:210px;border-radius:24px;border:6px solid #2f3329;box-shadow:0 6px 16px rgba(0,0,0,.15);display:block}
+.lista{margin:6px 0 0;padding-left:0;list-style:none}
+.lista li{margin:0 0 7px;padding-left:30px;position:relative}
+.lista li::before{content:attr(data-n);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:var(--rosa2);color:var(--terra);font-weight:800;font-size:13px;display:grid;place-items:center}
+.ok li::before{content:'✓';background:var(--menta2);color:var(--oliva)}
+.boton{display:inline-block;background:var(--oliva);color:#fff;border-radius:10px;padding:1px 8px;font-weight:800;font-size:14.5px;white-space:nowrap}
+.boton.verde{background:#93ad80;color:#26391f}.boton.terra{background:var(--terra)}.boton.claro{background:var(--rosa2);color:var(--mal)}.boton.gris{background:#ebeee1;color:var(--tinta)}
+.nota{background:var(--sol2);border-radius:16px;padding:10px 14px;font-size:15px;margin-top:8px}
+/* mini teléfonos de WhatsApp */
+.tira{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.tel{border:5px solid #2f3329;border-radius:22px;background:#f2f2f2;overflow:hidden;font-size:12px;min-height:250px;display:flex;flex-direction:column}
+.tel .barra{background:#f7f7f7;border-bottom:1px solid #ddd;padding:8px 8px;font-weight:800;display:flex;align-items:center;gap:6px}
+.tel .av{width:22px;height:22px;border-radius:50%;background:#cfd8c4;flex:none}
+.tel .cuerpo{flex:1;padding:8px;display:flex;flex-direction:column;gap:6px;background:#ece5dd}
+.tel .msj{background:#fff;border-radius:8px;padding:5px 7px;max-width:85%}
+.tel .msj.yo{background:#dcf8c6;align-self:flex-end}
+.tel .fila{background:#fff;padding:8px;border-bottom:1px solid #eee}
+.tel .hojita{margin-top:auto;background:#fff;border-radius:12px;overflow:hidden}
+.tel .hojita div{padding:9px;text-align:center;border-bottom:1px solid #eee;color:#2a72d8;font-weight:700}
+.tel .iconos{display:flex;gap:6px;padding:8px;justify-content:center}
+.tel .iconos i{width:26px;height:26px;border-radius:8px;background:#d8d8d8;display:block}
+.marca{outline:3px solid var(--mal);outline-offset:-1px;border-radius:8px;position:relative;z-index:1;box-shadow:0 0 0 5px rgba(192,87,63,.18)}
+.pie-tel{font-size:13px;font-weight:800;text-align:center;margin-top:5px;color:var(--terra)}
+/* burbujas de ejemplo */
+.ej{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+.ej .tipo{font-weight:800;font-size:14px;color:var(--suave);text-align:right}
+.globo{background:#dcf8c6;border-radius:4px 14px 14px 14px;padding:8px 12px;font-size:15px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dos .card{margin:0}
+.dos .cap{width:100%}
+.reglas li{margin-bottom:10px}
+.volver{display:flex;justify-content:space-between;gap:10px;margin:0 2px 12px}
+.volver a{background:#fff;border-radius:14px;padding:9px 14px;font-weight:800;color:var(--oliva);text-decoration:none;box-shadow:0 4px 12px rgba(90,75,45,.10)}
+.pie{margin-top:26px;text-align:center;color:var(--suave);font-size:13px;font-weight:700}
+@media (max-width:640px){
+  .paso{flex-direction:column}
+  .cap{width:72%;margin:4px auto 0}
+  .tira{grid-template-columns:1fr 1fr}
+  .dos{grid-template-columns:1fr}
+  .dos .cap{width:72%;margin:0 auto}
+}
+@media print{
+  @page{size:A4;margin:12mm 12mm 14mm}
+  html,body{background:#fff;font-size:13.5px}
+  .hoja{max-width:none;padding:0}
+  .card{box-shadow:none;border:1.5px solid var(--linea)}
+  .cap{width:165px;border-width:5px}
+  .dos .cap{width:165px;margin:0 auto}
+  .dos{gap:10px}
+  .dos .card{padding:12px}
+  h2{break-after:avoid;margin-top:16px}
+  .salto{break-before:page}
+  .volver{display:none}
+  .tel{min-height:215px}
+}
+</style>
+</head>
+<body>
+<div class="hoja">
+<div class="volver"><a href="../">‹ Volver a la app</a><a href="Instructivo_Tipi_Club.pdf" download>⬇️ Bajar en PDF</a></div>
+
+<div class="tapa">
+  <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="#f6eee2" stroke="#ddcdb3" stroke-width="2.5"/><polygon points="26,76 50,30 74,76" fill="#5c6a48"/><polygon points="26,76 50,30 46,76" fill="#e6d3ba"/><path d="M50 72 C43 66.5 42.5 60 46.6 59.2 C48.4 58.9 49.6 60 50 61.4 C50.4 60 51.6 58.9 53.4 59.2 C57.5 60 57 66.5 50 72 Z" fill="#b5683f"/><line x1="50" y1="32" x2="38" y2="13" stroke="#5c6a48" stroke-width="4.2" stroke-linecap="round"/><line x1="50" y1="32" x2="62" y2="13" stroke="#5c6a48" stroke-width="4.2" stroke-linecap="round"/><path d="M73 72 Q77 55 81 38" stroke="#5c6a48" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="81" cy="53" rx="5.2" ry="2.3" transform="rotate(-35 81 53)" fill="#8f9c78"/><ellipse cx="73" cy="56" rx="5.2" ry="2.3" transform="rotate(35 73 56)" fill="#8f9c78"/><ellipse cx="84" cy="43" rx="4.6" ry="2.1" transform="rotate(-40 84 43)" fill="#8f9c78"/><path d="M24 22 L25.8 27.6 L31.4 29.4 L25.8 31.2 L24 36.8 L22.2 31.2 L16.6 29.4 L22.2 27.6 Z" fill="#d9a660"/><path d="M76 20 L77 23 L80 24 L77 25 L76 28 L75 25 L72 24 L75 23 Z" fill="#d9a660"/><path d="M31 46 L18 42 M30 52 L17 53" stroke="#d9a660" stroke-width="2.2" stroke-linecap="round"/></svg>
+  <div><h1>Cómo usar la app de Tipi Club</h1><p>Guía rápida para las socias · iPhone</p></div>
+</div>
+
+<div class="idea">Ustedes hablan en el grupo de WhatsApp <b>como siempre</b>. Una vez por día le pasan el chat a la app, y la app <b>anota sola</b> reservas, cobros, gastos y notas, con quién lo dijo y cuándo.</div>
+
+<h2><span class="n">1</span>Una sola vez (ya está hecho)</h2>
+<div class="card">
+  <ul class="lista ok">
+    <li>Abrir <b>tipiclubsj.github.io</b> en Safari → botón <b>Compartir</b> → <b>Agregar a inicio</b>. Queda el ícono del tipi.</li>
+    <li>En la app, ⚙️ <b>Ajustes</b> → el nombre de cada socia <b>tal como aparece en WhatsApp</b>.</li>
+  </ul>
+</div>
+
+<h2><span class="n">2</span>Todos los días: pasarle el chat</h2>
+<p class="bajada">Es lo más importante. Lleva un minuto. A la noche, por ejemplo.</p>
+
+<div class="card">
+  <div class="paso"><div class="txt">
+    <h3>A · En WhatsApp, guardar el chat</h3>
+    <p>Abrí el grupo y seguí estos cuatro toques:</p>
+  </div></div>
+  <div class="tira">
+    <div><div class="tel"><div class="barra marca">‹ <span class="av"></span> Grupo Tipi Club</div><div class="cuerpo"><div class="msj">Reservó Paula para el 19 🎉</div><div class="msj yo">Genial! Seña 30 mil 🙌</div><div class="msj">Compré colchonetas</div></div></div><div class="pie-tel">① Tocá el nombre del grupo</div></div>
+    <div><div class="tel"><div class="barra">‹ Info del grupo</div><div class="cuerpo" style="background:#f2f2f2;padding:0;gap:0"><div class="fila">Archivos, enlaces y docs</div><div class="fila">Mensajes destacados</div><div class="fila">Silenciar</div><div class="fila marca" style="color:#2a72d8;font-weight:800">Exportar chat</div><div class="fila" style="color:#d33">Salir del grupo</div></div></div><div class="pie-tel">② Bajá y tocá «Exportar chat»</div></div>
+    <div><div class="tel"><div class="barra">‹ Info del grupo</div><div class="cuerpo" style="background:#bbb"><div class="hojita"><div>Adjuntar archivos</div><div class="marca">Sin archivos</div><div style="font-weight:800">Cancelar</div></div></div></div><div class="pie-tel">③ Elegí «Sin archivos»</div></div>
+    <div><div class="tel"><div class="barra">WhatsApp Chat - Grupo…</div><div class="cuerpo" style="background:#bbb"><div class="hojita"><div class="iconos"><i></i><i></i><i></i><i></i><i></i></div><div style="color:#333">Copiar</div><div class="marca" style="color:#333;font-weight:800">Guardar en Archivos</div></div></div></div><div class="pie-tel">④ «Guardar en Archivos» → Guardar</div></div>
+  </div>
+  <div class="nota">Si no ves «Guardar en Archivos», deslizá la lista hacia abajo.</div>
+</div>
+
+<div class="card">
+  <div class="paso">
+    <div class="txt">
+      <h3>B · En la app, elegir el chat</h3>
+      <p>Abrí <b>Tipi Club</b> → pestaña <b>💬 WhatsApp</b> (abajo a la derecha).</p>
+      <p>Tocá <span class="boton">📂 Elegir el chat exportado</span> y elegí el archivo <b>«WhatsApp Chat…»</b> más nuevo.</p>
+      <p>La app lee <b>solo los mensajes nuevos</b>. Aunque el chat traiga todo desde el principio, nada se repite.</p>
+      <div class="nota">La primera vez, si el grupo tiene mucha historia, abrí <b>«Leer solo desde una fecha»</b> y poné desde cuándo.</div>
+    </div>
+    <img class="cap" src="02_elegir_chat.jpg" alt="Pestaña WhatsApp con el botón Elegir el chat exportado marcado">
+  </div>
+</div>
+
+<div class="card">
+  <div class="paso">
+    <div class="txt">
+      <h3>C · Revisar y asentar</h3>
+      <p>Aparece <b>«Para revisar»</b> con lo que la app encontró. Cada tarjeta muestra el mensaje original en verde.</p>
+      <ul class="lista">
+        <li data-n="✓">Si está bien: <span class="boton verde">✓ Asentar</span>, o <span class="boton verde">✓ Asentar todo</span> de una.</li>
+        <li data-n="✎">Si falta o sobra algo: <span class="boton gris">✎ Corregir</span>, lo arreglás y guardás.</li>
+        <li data-n="✕">Si no era nada: <span class="boton claro">Descartar</span>.</li>
+        <li data-n="↶">¿Te equivocaste? Más abajo, en «Asentado desde el chat», está <b>Deshacer</b>.</li>
+      </ul>
+      <p>Las charlas y saludos («jaja, buenísimo») no se anotan.</p>
+    </div>
+    <img class="cap" src="03_revisar.jpg" alt="Lista para revisar con el botón Asentar todo marcado">
+  </div>
+</div>
+
+<h2 class="salto"><span class="n">3</span>Cómo escribir en el grupo</h2>
+<p class="bajada">Escriban natural. Cuanto más claro el dato, mejor lo entiende la app.</p>
+<div class="card">
+  <div class="ej">
+    <div class="tipo">Reserva</div><div class="globo">Reservó <b>Paula Gómez</b> para el <b>sábado 19</b>, <b>spa</b>, <b>5 chicas</b>, en <b>Av. Rioja 820</b>. Precio <b>95 mil</b></div>
+    <div class="tipo">Cobro</div><div class="globo">Paula me transfirió la <b>seña, 30 mil</b></div>
+    <div class="tipo">Gasto</div><div class="globo"><b>Compré</b> 6 colchonetas a <b>48 mil</b></div>
+    <div class="tipo">Mejora</div><div class="globo"><b>La próxima</b> llevemos más alargues</div>
+    <div class="tipo">Idea</div><div class="globo"><b>Idea:</b> sumar guirnaldas de luces al spa</div>
+    <div class="tipo">Seguro</div><div class="globo"><b>Claude, asentá</b> que gasté 20 mil en el flete del sábado</div>
+  </div>
+  <div class="nota">Con <b>«Claude, asentá…»</b> al principio, la app lo toma siempre como algo para anotar. Quien escribe «cobré» o «compré» queda como la que recibió o pagó.</div>
+</div>
+
+<h2><span class="n">4</span>Cargar sin WhatsApp</h2>
+<div class="dos">
+  <div class="card">
+    <h3 style="margin:0 0 6px">Pedile a la app</h3>
+    <p style="margin:0 0 8px">En la pestaña <b>💬 WhatsApp</b>, escribí o dictá con el micrófono del teclado como si fuera el grupo, elegí quién sos y tocá <span class="boton terra">Asentar</span>.</p>
+    <img class="cap" src="04_pedile.jpg" alt="Recuadro Pedile a la app marcado">
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 6px">A mano</h3>
+    <p style="margin:0 0 8px">En <b>🏠 Inicio</b> están <b>Alquiler</b>, <b>Gasto</b> y <b>Nota</b>. En Agenda y Bitácora también está el botón <b>＋</b> verde.</p>
+    <img class="cap" src="11_a_mano.jpg" alt="Botones Alquiler, Gasto y Nota marcados">
+  </div>
+</div>
+
+<h2 class="salto"><span class="n">5</span>Ver cómo va el negocio</h2>
+<div class="dos">
+  <div class="card">
+    <h3 style="margin:0 0 6px">🏠 Inicio</h3>
+    <p style="margin:0 0 8px">La ganancia, lo que falta cobrar, los próximos alquileres y <b>quién tiene la plata</b>: lo que cobró cada una menos lo que pagó cada una.</p>
+    <img class="cap" src="09_plata.jpg" alt="Recuadro Quién tiene la plata marcado">
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 6px">📅 Agenda</h3>
+    <p style="margin:0 0 8px">El calendario con cada alquiler. Tocando uno se ve todo, y abajo <b>«¿De dónde salió esto?»</b>: quién lo dijo, cuándo y el mensaje original.</p>
+    <img class="cap" src="06_origen.jpg" alt="Ficha de alquiler con el origen del dato marcado">
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 6px">💰 Caja</h3>
+    <p style="margin:0 0 8px">Lo que entró y salió por mes, o <b>Desde el inicio</b>. Las señas y cobros de los alquileres aparecen solos.</p>
+    <img class="cap" src="07_caja.jpg" alt="Caja con el botón Informe PDF marcado">
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 6px">📓 Bitácora</h3>
+    <p style="margin:0 0 8px">Experiencias, cosas a mejorar, ideas y proveedores. Se puede buscar y filtrar.</p>
+    <img class="cap" src="08_bitacora.jpg" alt="Bitácora con notas">
+  </div>
+</div>
+
+<h2><span class="n">6</span>Sacar un PDF</h2>
+<div class="card">
+  <div class="paso">
+    <div class="txt">
+      <ul class="lista">
+        <li data-n="1">Ir a <b>💰 Caja</b> y elegir el mes, o <b>Desde el inicio</b>.</li>
+        <li data-n="2">Tocar <span class="boton gris">📄 Informe PDF</span>.</li>
+        <li data-n="3">En el iPhone se abre <b>Imprimir</b>: tocá el botón <b>Compartir</b> de arriba.</li>
+        <li data-n="4"><b>Guardar en Archivos</b>, o mandarlo directo por <b>WhatsApp</b> o mail.</li>
+      </ul>
+      <p>El informe trae el logo, los alquileres, los movimientos, la bitácora y de dónde salió cada dato.</p>
+    </div>
+    <img class="cap" src="07_caja.jpg" alt="Botón Informe PDF marcado">
+  </div>
+</div>
+
+<h2><span class="n">7</span>Reglas de oro</h2>
+<div class="card">
+  <ul class="lista reglas">
+    <li data-n="1"><b>Hasta que esté el Drive, el chat lo pasa siempre la misma socia</b>, en su iPhone. Cada teléfono guarda lo suyo. Con el Drive conectado, las dos ven lo mismo.</li>
+    <li data-n="2"><b>Una vez por día</b> pasarle el chat. Si se saltean un día no pasa nada: la próxima vez lee todo lo nuevo.</li>
+    <li data-n="3"><b>Nunca borrar el ícono de la app del iPhone</b>: se borran los datos guardados en el teléfono.</li>
+    <li data-n="4"><b>Una vez por semana</b>, en ⚙️ Ajustes → <span class="boton gris">⬇️ Descargar copia</span>, y guardarla en Archivos.</li>
+    <li data-n="5">Si algo quedó mal, se corrige: tocás el dato → <b>✎ Editar</b>, o <b>Deshacer</b> en la pestaña WhatsApp.</li>
+  </ul>
+</div>
+
+<p class="pie">Tipi Club · Pijamadas &amp; Eventos · San Juan · tipiclubsj.github.io</p>
+</div>
+</body>
+</html>

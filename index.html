@@ -851,7 +851,7 @@ function rChat(){
   return `<h2>WhatsApp 💬</h2>
   ${_leyendo?`<div class="card" style="background:var(--tinta);color:#fff"><span class="cargando"></span> ${h(_estadoLectura||'Leyendo el chat…')}</div>`:''}
   <div class="card">
-    <h3>Pasarle el chat a la app</h3>
+    <div class="fila" style="margin-bottom:10px"><h3 class="esp" style="margin:0">Pasarle el chat a la app</h3><a class="btn chico" style="text-decoration:none" href="./instructivo/">📖 Cómo se usa</a></div>
     ${esIOS?`<div class="paso"><b>1</b><div>En WhatsApp abrí el grupo y tocá <b>su nombre arriba → Exportar chat → Sin archivos → Guardar en Archivos → Guardar</b>.</div></div>
     <div class="paso"><b>2</b><div>Volvé acá, tocá <b>📂 Elegir el chat exportado</b> y elegí el archivo <b>«WhatsApp Chat…»</b> (el más nuevo).</div></div>`:`<div class="paso"><b>1</b><div>En el grupo del emprendimiento tocá <b>⋮ → Más → Exportar chat → Sin archivos</b>.</div></div>
     <div class="paso"><b>2</b><div>${instalada?`Elegí <b>${h(D.negocio.nombre)}</b> en la lista para compartir.`:'Guardalo y elegilo acá abajo (o instalá la app para que aparezca directo al compartir).'}</div></div>`}
@@ -907,6 +907,7 @@ function fuenteTexto(f){if(!f)return '';return f.tipo==='manual'?'A mano':'Whats
 function rAjustes(){
   const autores=[...new Set(D.chat.mensajes.map(m=>m.autor))];
   return `<h2>Ajustes ⚙️</h2>
+  <a class="btn ancho" style="text-decoration:none;margin-bottom:14px" href="./instructivo/">📖 Cómo se usa la app</a>
   <div class="card"><h3>El emprendimiento</h3>
     <div class="campo"><label>Nombre</label><input value="${h(D.negocio.nombre)}" onchange="D.negocio.nombre=this.value;tocar(D.negocio);guardar();render()"></div>
     <div class="dos"><div class="campo"><label>Socia 1</label><input value="${h(D.negocio.socias[0]||'')}" onchange="D.negocio.socias[0]=this.value.trim();tocar(D.negocio);guardar()"></div>
